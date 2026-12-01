@@ -90,8 +90,18 @@ async function init() {
   }
 }
 
+// Si dos instancias arrancan a la vez y chocan al crear tablas/columnas, se reintenta (las migraciones son idempotentes)
+async function iniciar() {
+  for (let i = 0; ; i++) {
+    try { return await init(); } catch (e) {
+      if (i >= 3) throw e;
+      await new Promise((r) => setTimeout(r, 400 * (i + 1) + Math.random() * 300));
+    }
+  }
+}
+
 export async function sql<T = Row>(text: string, params: unknown[] = []): Promise<T[]> {
-  g.__ready ??= init().catch((e) => {
+  g.__ready ??= iniciar().catch((e) => {
     g.__ready = undefined;
     throw e;
   });
