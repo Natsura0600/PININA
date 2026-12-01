@@ -1,5 +1,5 @@
 import { neon } from "@neondatabase/serverless";
-import { SEED_EXTRAS, SEED_PRODUCTOS } from "./seed";
+import { SEED_CATEGORIAS, SEED_EXTRAS, SEED_PRODUCTOS } from "./seed";
 
 type Row = Record<string, unknown>;
 type Pg = { query: (text: string, params?: unknown[]) => Promise<{ rows: unknown[] }> };
@@ -48,28 +48,44 @@ const SCHEMA = [
     created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())`,
   `CREATE INDEX IF NOT EXISTS pedidos_created_idx ON pedidos (created_at)`,
   `CREATE TABLE IF NOT EXISTS ajustes (key text PRIMARY KEY, value text NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS categorias (
+    id text PRIMARY KEY, nombre text NOT NULL, nota text NOT NULL DEFAULT '', orden int NOT NULL DEFAULT 0)`,
+  `ALTER TABLE productos ADD COLUMN IF NOT EXISTS opciones jsonb`,
+  `ALTER TABLE productos ADD COLUMN IF NOT EXISTS con_extras boolean NOT NULL DEFAULT true`,
+  `ALTER TABLE productos ALTER COLUMN precio_doble DROP NOT NULL`,
+  `UPDATE productos SET opciones = jsonb_build_array(
+      jsonb_build_object('id','simple','nombre','Simple','precio',precio_simple),
+      jsonb_build_object('id','doble','nombre','Doble','precio',precio_doble,'def',true))
+    WHERE opciones IS NULL AND precio_simple IS NOT NULL`,
+  `UPDATE productos SET opciones = jsonb_build_array(jsonb_build_object('id','unico','nombre','Único','precio',COALESCE(precio_doble,0),'def',true))
+    WHERE opciones IS NULL`,
+  `INSERT INTO categorias (id, nombre, orden) SELECT DISTINCT cat, initcap(cat), 1 FROM productos WHERE cat NOT IN (SELECT id FROM categorias)`,
+  `UPDATE categorias SET nombre = 'Hamburguesas', nota = 'Todas llevan doble medallón, cheddar y porción de papas incluida.' WHERE id = 'burgers' AND nombre = 'Burgers' AND nota = ''`,
+  `ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS geo jsonb`,
+  `ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS zona_confirmar boolean NOT NULL DEFAULT false`,
   `CREATE TABLE IF NOT EXISTS conversaciones (
     id text PRIMARY KEY, canal text NOT NULL, telefono text NOT NULL DEFAULT '',
     mensajes jsonb NOT NULL DEFAULT '[]', updated_at timestamptz NOT NULL DEFAULT now())`,
+  `ALTER TABLE conversaciones ADD COLUMN IF NOT EXISTS estado jsonb`,
 ];
 
 async function init() {
   for (const s of SCHEMA) await run(s);
   const [{ n }] = (await run(`SELECT count(*)::int AS n FROM productos`)) as { n: number }[];
   if (n === 0) {
+    for (const c of SEED_CATEGORIAS) {
+      await run(`INSERT INTO categorias (id, nombre, nota, orden) VALUES ($1,$2,$3,$4) ON CONFLICT (id) DO NOTHING`, [c.id, c.nombre, c.nota, c.orden]);
+    }
     for (const p of SEED_PRODUCTOS) {
+      const def = p.opciones.find((o) => o.def) ?? p.opciones[0];
       await run(
-        `INSERT INTO productos (id, cat, nombre, descr, precio_doble, precio_simple, etiqueta, orden)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (id) DO NOTHING`,
-        [p.id, p.cat, p.nombre, p.descr, p.doble, p.simple, p.etiqueta, p.orden],
+        `INSERT INTO productos (id, cat, nombre, descr, precio_doble, etiqueta, orden, opciones, con_extras)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9) ON CONFLICT (id) DO NOTHING`,
+        [p.id, p.cat, p.nombre, p.descr, def.precio, p.etiqueta, p.orden, JSON.stringify(p.opciones), true],
       );
     }
     for (const e of SEED_EXTRAS) {
-      await run(`INSERT INTO extras (id, nombre, precio) VALUES ($1,$2,$3) ON CONFLICT (id) DO NOTHING`, [
-        e.id,
-        e.nombre,
-        e.precio,
-      ]);
+      await run(`INSERT INTO extras (id, nombre, precio) VALUES ($1,$2,$3) ON CONFLICT (id) DO NOTHING`, [e.id, e.nombre, e.precio]);
     }
   }
 }

@@ -186,7 +186,7 @@ function Tarjeta({ p, ahora, onEstado }: { p: Pedido; ahora: number; onEstado: (
     en_camino: ["Entregado", "entregado", true],
   };
   const sig = siguiente[p.estado];
-  const mapa = p.direccion ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.direccion + ", Luján, Buenos Aires")}` : "";
+  const mapa = p.geo ? `https://www.google.com/maps/search/?api=1&query=${p.geo.lat},${p.geo.lng}` : p.direccion ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.direccion)}` : "";
   return (
     <article className={`rounded-2xl border border-l-4 border-linea bg-white p-3.5 ${BORDE[p.estado]} ${p.estado === "cancelado" ? "opacity-50" : p.estado === "entregado" ? "opacity-75" : ""}`}>
       <div className="flex items-start justify-between gap-2">
@@ -203,10 +203,11 @@ function Tarjeta({ p, ahora, onEstado }: { p: Pedido; ahora: number; onEstado: (
       {!(p.canal === "mostrador" && p.nombre === "Mostrador") && <p className="mt-2 text-lg font-bold">{p.nombre || "Sin nombre"}</p>}
       {p.entrega === "delivery" && (
         <p className="flex items-baseline justify-between gap-2 text-sm text-tinta/80">
-          <span>📍 {p.direccion} <span className="text-tinta/60">· {p.zona}</span></span>
+          <span>📍 {p.direccion} <span className="text-tinta/60">· {p.zona}{p.geo ? ` · ${String(p.geo.km).replace(".", ",")} km` : ""}</span></span>
           {mapa && <a href={mapa} target="_blank" rel="noopener" className="flex-none rounded-md border border-azul/40 px-2 text-xs font-bold text-azul">Mapa ↗</a>}
         </p>
       )}
+      {p.entrega === "delivery" && p.zona_confirmar && <p className="mt-1 rounded-lg bg-yellow-50 px-2 py-1 text-sm font-bold text-yellow-800">⚠ Ubicación aproximada: confirmá la zona con el cliente</p>}
       {p.telefono && <p className="text-sm text-tinta/70">📱 +{p.telefono}</p>}
       <ul className="my-2.5 space-y-1.5 rounded-xl bg-crema p-2.5 text-[15px]">
         {p.items.map((l, i) => {

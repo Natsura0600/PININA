@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 
-type Msg = { who: "me" | "bot"; text: string };
+type Msg = { who: "me" | "bot"; text: string; chips?: string[] };
 
 function sesion() {
   try {
@@ -43,7 +43,7 @@ export default function Chat() {
     try {
       const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session: sid.current, text: limpio }) });
       const d = await r.json();
-      setMsgs((m) => [...m, { who: "bot", text: d.reply || "Error" }]);
+      setMsgs((m) => [...m, { who: "bot", text: d.reply || "Error", chips: Array.isArray(d.chips) ? d.chips : [] }]);
     } catch {
       setMsgs((m) => [...m, { who: "bot", text: "No pude conectarme, probá de nuevo 😅" }]);
     } finally { setEsperando(false); }
@@ -68,7 +68,14 @@ export default function Chat() {
               </div>
             )}
             {msgs.map((m, i) => (
-              <div key={i} className={`max-w-[85%] whitespace-pre-wrap rounded-2xl p-3 text-sm ${m.who === "me" ? "ml-auto rounded-tr-sm bg-azul text-white" : "rounded-tl-sm bg-white"}`}>{m.text}</div>
+              <div key={i}>
+                <div className={`max-w-[85%] whitespace-pre-wrap rounded-2xl p-3 text-sm ${m.who === "me" ? "ml-auto rounded-tr-sm bg-azul text-white" : "rounded-tl-sm bg-white"}`}>{m.text.replace(/\*(.+?)\*/g, "$1").replace(/_(.+?)_/g, "$1")}</div>
+                {m.chips && m.chips.length > 0 && i === msgs.length - 1 && !esperando && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {m.chips.map((c) => <button key={c} onClick={() => enviar(c)} className="rounded-full border border-azul/40 bg-white px-3 py-1.5 text-sm font-semibold text-azul hover:bg-azul hover:text-white">{c}</button>)}
+                  </div>
+                )}
+              </div>
             ))}
             {esperando && <div className="w-16 rounded-2xl bg-white p-3 text-center text-sm text-tinta/60">···</div>}
             <div ref={fin} />

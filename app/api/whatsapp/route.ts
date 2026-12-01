@@ -29,8 +29,8 @@ export async function POST(req: Request) {
     for (const m of mensajes) {
       try {
         if (m.type === "text" && m.text?.body) {
-          const reply = await responder({ sesion: `wa:${m.from}`, canal: "whatsapp", telefono: m.from, texto: m.text.body });
-          await enviarWhatsApp(m.from, reply);
+          const r = await responder({ sesion: `wa:${m.from}`, canal: "whatsapp", telefono: m.from, texto: m.text.body });
+          await enviarWhatsApp(m.from, r.reply + (r.chips?.length ? `\n\n👉 ${r.chips.join(" · ")}` : ""));
         } else if (m.type === "image" || m.type === "document") {
           const p = await marcarComprobante(m.from);
           await enviarWhatsApp(

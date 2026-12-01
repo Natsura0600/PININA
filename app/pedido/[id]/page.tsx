@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { LOCAL } from "@/lib/config";
+import { getNegocio } from "@/lib/negocio";
 import { ESTADO_TEXTO, getPedido, money } from "@/lib/orders";
 import Refresh from "./Refresh";
 
@@ -11,6 +11,7 @@ export default async function Seguimiento({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const p = Number.isInteger(Number(id)) ? await getPedido(Number(id)) : null;
   if (!p) notFound();
+  const n = await getNegocio();
 
   const delivery = p.entrega === "delivery";
   const pasos = [
@@ -42,7 +43,7 @@ export default async function Seguimiento({ params }: { params: Promise<{ id: st
           <ol className="mt-8 grid text-center" style={{ gridTemplateColumns: `repeat(${pasos.length}, minmax(0, 1fr))` }}>
             {pasos.map((x, i) => (
               <li key={x.k} className={`transition-opacity ${i <= idx ? "opacity-100" : "opacity-40"}`}>
-                <span className={`mx-auto grid h-12 w-12 place-items-center rounded-full text-2xl ${i === idx ? "pulse-ring bg-sol" : i < idx ? "bg-azul text-white" : "bg-crema"}`}>{i < idx ? "✓" : x.e}</span>
+                <span className={`mx-auto grid h-12 w-12 place-items-center rounded-full text-2xl ${i === idx ? "bg-sol" : i < idx ? "bg-azul text-white" : "bg-crema"}`}>{i < idx ? "✓" : x.e}</span>
                 <span className="mt-2 block text-xs font-bold">{x.t}</span>
               </li>
             ))}
@@ -52,7 +53,7 @@ export default async function Seguimiento({ params }: { params: Promise<{ id: st
 
       {p.estado === "esperando_pago" && (
         <p className="rise mt-5 rounded-3xl bg-white p-5 text-sm" style={{ "--d": "220ms" } as React.CSSProperties}>
-          Transferí <b>{money(p.total)}</b> al alias <b className="select-all">{LOCAL.alias}</b> y mandanos el comprobante por el chat o WhatsApp con el número de pedido.
+          Transferí <b>{money(p.total)}</b> al alias <b className="select-all">{n.alias || "el que te pasó el local"}</b> y mandanos el comprobante por el chat o WhatsApp con el número de pedido.
         </p>
       )}
 

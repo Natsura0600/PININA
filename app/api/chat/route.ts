@@ -19,8 +19,8 @@ export async function POST(req: Request) {
   }
   if (limitado(session)) return Response.json({ reply: "Vas muy rápido 😅 esperá un ratito y seguimos." }, { status: 429 });
   try {
-    const reply = await responder({ sesion: `web:${session}`, canal: "web", texto: text });
-    return Response.json({ reply });
+    const r = await responder({ sesion: `web:${session}`, canal: "web", texto: text });
+    return Response.json({ reply: r.reply, chips: r.chips ?? [] });
   } catch (e) {
     console.error("chat error", e);
     return Response.json({ reply: MSG_ERROR }, { status: 500 });

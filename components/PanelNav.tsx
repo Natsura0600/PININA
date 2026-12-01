@@ -7,7 +7,8 @@ import { usePathname, useRouter } from "next/navigation";
 const LINKS = [
   ["/panel", "🍔 Comandas"],
   ["/panel/caja", "💰 Caja"],
-  ["/panel/menu", "📋 Carta"],
+  ["/panel/menu", "📋 Menú"],
+  ["/panel/local", "🏪 Local"],
 ] as const;
 
 export default function PanelNav({ children }: { children?: React.ReactNode }) {

@@ -1,31 +1,43 @@
 import { z } from "zod";
-import { ESTADOS, LOCAL, ZONAS, type Estado } from "./config";
+import { ESTADOS, TZ, type Estado } from "./config";
 import { getAjuste, sql } from "./db";
+import { cotizarEnvio } from "./envio";
 import { estadoLocal } from "./horario";
+import { getNegocio, getZonas, horarioTexto } from "./negocio";
 
+export type Opcion = { id: string; nombre: string; precio: number; def?: boolean };
+export type Categoria = { id: string; nombre: string; nota: string; orden: number };
 export type Producto = {
-  id: string; cat: string; nombre: string; descr: string;
-  precio_doble: number; precio_simple: number | null; etiqueta: string; disponible: boolean; orden: number;
+  id: string; cat: string; nombre: string; descr: string; opciones: Opcion[];
+  etiqueta: string; disponible: boolean; orden: number; con_extras: boolean;
 };
 export type Extra = { id: string; nombre: string; precio: number; disponible: boolean };
-export type Linea = { producto: string; nombre: string; tamano: "simple" | "doble"; cantidad: number; extras: string[]; nota: string; texto: string; precio: number };
+export type Linea = { producto: string; nombre: string; opcion: string; opcionNombre: string; cantidad: number; extras: string[]; nota: string; texto: string; precio: number };
 export type Pedido = {
   id: number; estado: Estado; canal: string; entrega: string; nombre: string; telefono: string; direccion: string;
   zona: string; envio: number; subtotal: number; total: number; pago: string; pago_ok: boolean; comprobante: boolean;
-  comentarios: string; items: Linea[]; created_at: string; updated_at: string;
+  comentarios: string; items: Linea[]; geo: { lat: number; lng: number; km: number; exacta: boolean } | null; zona_confirmar: boolean;
+  created_at: string; updated_at: string;
 };
 
 export const money = (n: number) => "$" + Number(n || 0).toLocaleString("es-AR");
 
 export async function getMenu() {
-  const productos = await sql<Producto>(`SELECT * FROM productos ORDER BY orden, nombre`);
-  const extras = await sql<Extra>(`SELECT * FROM extras ORDER BY nombre`);
-  return { productos, extras, zonas: ZONAS };
+  const [categorias, productos, extras, zonas] = await Promise.all([
+    sql<Categoria>(`SELECT id, nombre, nota, orden FROM categorias ORDER BY orden, nombre`),
+    sql<Producto>(`SELECT id, cat, nombre, descr, opciones, etiqueta, disponible, orden, con_extras FROM productos ORDER BY orden, nombre`),
+    sql<Extra>(`SELECT * FROM extras ORDER BY nombre`),
+    getZonas(),
+  ]);
+  return { categorias, productos, extras, zonas };
 }
+
+export const opcionDef = (p: Producto) => p.opciones.find((o) => o.def) ?? p.opciones[0];
 
 export const ItemSchema = z.object({
   producto: z.string().min(1),
-  tamano: z.enum(["simple", "doble"]).default("doble"),
+  opcion: z.string().optional(),
+  tamano: z.string().optional(), // compatibilidad con carritos viejos: "simple" | "doble"
   cantidad: z.number().int().min(1).max(20).default(1),
   extras: z.array(z.string()).max(10).default([]),
   nota: z.string().max(120).default(""),
@@ -37,7 +49,7 @@ export const PedidoSchema = z.object({
   nombre: z.string().trim().min(1, "Falta el nombre").max(60),
   telefono: z.string().trim().max(30).default(""),
   direccion: z.string().trim().max(160).default(""),
-  zona: z.string().default(""),
+  zona: z.string().default(""), // solo se usa si no se pudo ubicar la dirección automáticamente
   pago: z.enum(["efectivo", "transferencia"]),
   comentarios: z.string().max(200).default(""),
 });
@@ -45,14 +57,17 @@ export type PedidoInput = z.infer<typeof PedidoSchema>;
 
 export class PedidoError extends Error {}
 
-function priceLines(items: z.infer<typeof ItemSchema>[], productos: Producto[], extras: Extra[]) {
+export function priceLines(items: z.infer<typeof ItemSchema>[], productos: Producto[], extras: Extra[]) {
   const lineas: Linea[] = [];
   for (const it of items) {
     const p = productos.find((x) => x.id === it.producto);
     if (!p) throw new PedidoError(`No existe el producto "${it.producto}".`);
     if (!p.disponible) throw new PedidoError(`${p.nombre} está agotado por hoy.`);
-    if (it.tamano === "simple" && p.precio_simple == null) throw new PedidoError(`${p.nombre} no tiene versión simple.`);
-    let unit = it.tamano === "simple" ? p.precio_simple! : p.precio_doble;
+    const pedida = it.opcion ?? it.tamano;
+    const op = pedida ? p.opciones.find((o) => o.id === pedida) : opcionDef(p);
+    if (!op) throw new PedidoError(`${p.nombre} no tiene la opción "${pedida}". Opciones: ${p.opciones.map((o) => o.id).join(", ")}.`);
+    if (it.extras.length && !p.con_extras) throw new PedidoError(`${p.nombre} no admite extras.`);
+    let unit = op.precio;
     const exNombres: string[] = [];
     for (const eid of it.extras) {
       const e = extras.find((x) => x.id === eid);
@@ -62,40 +77,47 @@ function priceLines(items: z.infer<typeof ItemSchema>[], productos: Producto[], 
       exNombres.push(e.nombre.toLowerCase());
     }
     const texto =
-      `${it.cantidad}x ${p.nombre} ${it.tamano}` +
-      (exNombres.length ? ` + ${exNombres.join(" + ")}` : "") +
-      (it.nota ? ` (${it.nota})` : "");
-    lineas.push({ producto: p.id, nombre: p.nombre, tamano: it.tamano, cantidad: it.cantidad, extras: it.extras, nota: it.nota, texto, precio: unit * it.cantidad });
+      `${it.cantidad}x ${p.nombre}${p.opciones.length > 1 ? " " + op.nombre.toLowerCase() : ""}` +
+      (exNombres.length ? ` + ${exNombres.join(" + ")}` : "") + (it.nota ? ` (${it.nota})` : "");
+    lineas.push({ producto: p.id, nombre: p.nombre, opcion: op.id, opcionNombre: op.nombre, cantidad: it.cantidad, extras: it.extras, nota: it.nota, texto, precio: unit * it.cantidad });
   }
   return lineas;
 }
 
 export async function crearPedido(raw: unknown, canal: "web" | "whatsapp" | "mostrador", opts?: { pagoOk?: boolean; tarjeta?: boolean }) {
   const input = PedidoSchema.parse(raw);
+  const n = await getNegocio();
   if (canal !== "mostrador") {
     const l = await estadoLocal();
-    if (!l.abierto) throw new PedidoError(`Ahora estamos cerrados. ${LOCAL.horarioTexto}.`);
+    if (!l.abierto) throw new PedidoError(`Ahora estamos cerrados. ${horarioTexto(n)}.`);
   }
-  const { productos, extras } = await getMenu();
+  const { productos, extras, zonas } = await getMenu();
   const lineas = priceLines(input.items, productos, extras);
   const subtotal = lineas.reduce((s, l) => s + l.precio, 0);
-  let envio = 0;
-  let zonaNombre = "";
+  let envio = 0, zonaNombre = "", zonaConfirmar = false;
+  let geo: { lat: number; lng: number; km: number; exacta: boolean } | null = null;
   if (input.entrega === "delivery") {
     if (input.direccion.length < 4) throw new PedidoError("Falta la dirección para el delivery.");
-    const z = ZONAS.find((x) => x.id === input.zona);
-    if (!z) throw new PedidoError("Elegí una zona de entrega válida.");
-    envio = z.precio;
-    zonaNombre = z.nombre;
+    // La zona la decide el servidor según la distancia al local; la elegida a mano solo se usa si no se pudo ubicar la dirección
+    const c = await cotizarEnvio(input.direccion);
+    if (c.encontrada) {
+      if (c.fuera || !c.zona) throw new PedidoError(`Tu dirección queda a ${c.km} km del local, fuera de nuestra zona de entrega (hasta ${c.maxKm} km). Podés retirar en el local.`);
+      envio = c.zona.precio; zonaNombre = c.zona.nombre; zonaConfirmar = !c.exacta;
+      geo = { lat: c.lat!, lng: c.lng!, km: c.km!, exacta: c.exacta };
+    } else {
+      const z = zonas.find((x) => x.id === input.zona);
+      if (!z) throw new PedidoError("No pudimos ubicar tu dirección automáticamente. Revisá calle y número, o elegí tu zona de entrega.");
+      envio = z.precio; zonaNombre = z.nombre; zonaConfirmar = true;
+    }
   }
   const total = subtotal + envio;
   const transferencia = input.pago === "transferencia" && canal !== "mostrador";
   const estado: Estado = transferencia ? "esperando_pago" : "preparando";
   const pagoOk = opts?.pagoOk ?? (canal === "mostrador");
   const [row] = await sql<Pedido>(
-    `INSERT INTO pedidos (estado, canal, entrega, nombre, telefono, direccion, zona, envio, subtotal, total, pago, pago_ok, comentarios, items)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
-    [estado, canal, input.entrega, input.nombre, input.telefono, input.direccion, zonaNombre, envio, subtotal, total, opts?.tarjeta ? "tarjeta" : input.pago, pagoOk, input.comentarios, JSON.stringify(lineas)],
+    `INSERT INTO pedidos (estado, canal, entrega, nombre, telefono, direccion, zona, envio, subtotal, total, pago, pago_ok, comentarios, items, geo, zona_confirmar)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15::jsonb,$16) RETURNING *`,
+    [estado, canal, input.entrega, input.nombre, input.telefono, input.direccion, zonaNombre, envio, subtotal, total, opts?.tarjeta ? "tarjeta" : input.pago, pagoOk, input.comentarios, JSON.stringify(lineas), geo ? JSON.stringify(geo) : null, zonaConfirmar],
   );
   return row;
 }
@@ -158,16 +180,16 @@ export const ESTADO_TEXTO: Record<Estado, string> = {
 
 // ---- Caja y reportes ----
 export async function reporteCaja(dias: number) {
-  const desde = `((now() AT TIME ZONE '${LOCAL.tz}')::date - ($1::int - 1))`;
+  const desde = `((now() AT TIME ZONE '${TZ}')::date - ($1::int - 1))`;
   const pedidos = await sql<Pedido & { dia: string }>(
-    `SELECT *, to_char(created_at AT TIME ZONE '${LOCAL.tz}', 'YYYY-MM-DD') AS dia
+    `SELECT *, to_char(created_at AT TIME ZONE '${TZ}', 'YYYY-MM-DD') AS dia
      FROM pedidos
-     WHERE estado <> 'cancelado' AND (created_at AT TIME ZONE '${LOCAL.tz}')::date >= ${desde}
+     WHERE estado <> 'cancelado' AND (created_at AT TIME ZONE '${TZ}')::date >= ${desde}
      ORDER BY created_at`,
     [dias],
   );
   const cancelados = (await sql<{ n: number }>(
-    `SELECT count(*)::int AS n FROM pedidos WHERE estado = 'cancelado' AND (created_at AT TIME ZONE '${LOCAL.tz}')::date >= ${desde}`,
+    `SELECT count(*)::int AS n FROM pedidos WHERE estado = 'cancelado' AND (created_at AT TIME ZONE '${TZ}')::date >= ${desde}`,
     [dias],
   ))[0].n;
   const total = pedidos.reduce((s, p) => s + p.total, 0);

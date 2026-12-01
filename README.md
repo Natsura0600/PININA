@@ -11,7 +11,8 @@ panel de comandas para cocina, caja con reportes y gestión de carta.
 | `/pedido/[id]` | Seguimiento del pedido para el cliente |
 | `/panel` | Comandas en vivo: Pagos → En cocina → Listos/en camino → Cerrados. Sonido, ticket, mapa, venta de mostrador, interruptores de bot y de local |
 | `/panel/caja` | Ventas, ticket promedio, por medio de pago, canal, tipo y lo más vendido (hoy / 7 / 30 días) |
-| `/panel/menu` | Marcar agotado y cambiar precios (impacta al instante en web y agente) |
+| `/panel/menu` | **Menú completo**: categorías, productos, opciones y precios (Simple/Doble, 500 ml/1,5 L…), extras; agotar, ordenar, agregar y eliminar |
+| `/panel/local` | **Datos del local**: nombre, dirección y ubicación, WhatsApp, alias, horarios y **zonas de envío por distancia** |
 | `/api/whatsapp` | Webhook de WhatsApp Cloud API |
 
 El **agente** (AI SDK 7 + AI Gateway) usa herramientas: `ver_carta`, `crear_pedido`, `estado_pedido`.
@@ -43,11 +44,20 @@ Sin `DATABASE_URL` usa un Postgres embebido en `.data/`, ideal para probar.
 4. Listo: el agente atiende, los pedidos caen al panel y el cliente recibe avisos (en la plancha / listo / en camino).
    Si el cliente manda una foto de comprobante, el pedido se marca para verificar.
 
+## Envío automático por zona
+
+El cliente escribe su dirección y el sistema la ubica en el mapa (OpenStreetMap), mide la distancia al local y aplica la zona y el costo
+que definas en `/panel/local`. La zona la decide siempre el servidor. Si no se puede ubicar la dirección, el cliente elige la zona a mano y el pedido
+queda marcado "ubicación aproximada" en la comanda.
+
+## Chat: IA y asistente básico
+
+Con créditos en el AI Gateway (o `AGENT_MODEL`) el chat usa Claude. Si el modelo no está disponible, **el chat sigue funcionando** con un asistente
+básico incorporado (toma pedidos, cotiza envíos, carta, horarios y estado). `AGENT_MODE=basic` fuerza el asistente básico (sin IA, sin costo).
+
 ## Cosas para ajustar al local
 
-- **Zonas y costos de envío:** `lib/config.ts` (hoy son de ejemplo: $1.500 / $2.500 / $4.000).
-- **Horario:** `lib/config.ts` (martes a domingo 20–00). Desde el panel se puede forzar abierto/cerrado.
-- **Carta inicial:** `lib/seed.ts` (solo se usa si la tabla está vacía; después se edita en `/panel/menu`).
+- **Todo lo del local** (datos, horarios, zonas, menú) se edita desde el panel: `/panel/local` y `/panel/menu`. `lib/seed.ts` solo carga la carta la primera vez.
 - **Tono del agente:** `instrucciones()` en `lib/agent.ts`.
 
 ## Pruebas
