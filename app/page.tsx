@@ -32,21 +32,26 @@ export default async function Home() {
       <main>
         {/* ---------- Hero ---------- */}
         <section className="bg-azul text-white">
-          <div className="mx-auto grid max-w-5xl items-center gap-10 px-4 pb-12 pt-10 md:grid-cols-2 md:gap-14 md:pb-16 md:pt-16">
-            <div>
-              <p className="rise text-sm font-bold uppercase tracking-[.2em] text-sol">Hamburguesas · {n.ciudad.split(",")[0]}</p>
-              <h1 className="rise mt-3 text-5xl font-bold leading-[1.02] sm:text-6xl lg:text-7xl" style={{ "--d": "80ms" } as React.CSSProperties}>{n.slogan}</h1>
-              <p className="rise mt-5 max-w-md text-lg text-white/85" style={{ "--d": "160ms" } as React.CSSProperties}>
-                Pedí online, retirá en el local o recibilo en tu casa. Ves el precio final, con el envío incluido, antes de confirmar.
-              </p>
-              <div className="rise mt-8 flex flex-wrap gap-3" style={{ "--d": "240ms" } as React.CSSProperties}>
-                <a href="#carta" className="btn btn-sol !min-h-14 !px-7 text-lg">Ver la carta</a>
-                <ChatButton className="btn !min-h-14 !px-5 border-2 border-white/40 text-white hover:bg-white/10" />
-                {wa && <a href={`https://wa.me/${wa}`} className="btn !min-h-14 !px-5 border-2 border-white/40 text-white hover:bg-white/10">WhatsApp</a>}
-              </div>
-            </div>
-            <div className="rise mx-auto w-full max-w-md" style={{ "--d": "200ms" } as React.CSSProperties}>
-              <Image src="/hero.webp" alt={`Hamburguesas de ${n.nombre}`} width={454} height={552} priority className="w-full rounded-3xl shadow-2xl shadow-black/30" />
+          <div className="mx-auto max-w-5xl px-4 pb-14 pt-14 text-center md:pb-20 md:pt-24">
+            <p className="rise text-sm font-bold uppercase tracking-[.25em] text-sol">Hamburguesas · {n.ciudad.split(",")[0]}</p>
+            <h1 className="mt-4 text-[5.5rem] font-bold leading-none sm:text-[9rem] md:text-[12rem]" aria-label={n.nombre}>
+              <span className="relative inline-block" aria-hidden>
+                {Array.from(n.nombre).map((c, i) => (
+                  <span key={i} className="letra inline-block" style={{ "--i": i } as React.CSSProperties}>{c === " " ? "\u00a0" : c}</span>
+                ))}
+                <svg className="absolute -bottom-1 left-0 h-3 w-full sm:-bottom-2 sm:h-4" viewBox="0 0 300 12" preserveAspectRatio="none" fill="none">
+                  <path d="M3 8 Q75 1 150 7 T297 5" stroke="#FFC83D" strokeWidth="5" strokeLinecap="round" strokeDasharray="320" strokeDashoffset="320" style={{ animation: `draw 1s ${0.5 + n.nombre.length * 0.07}s ease-out forwards` }} />
+                </svg>
+              </span>
+            </h1>
+            <p className="rise mx-auto mt-8 max-w-xl text-2xl font-semibold text-white sm:text-3xl" style={{ "--d": "500ms" } as React.CSSProperties}>{n.slogan}</p>
+            <p className="rise mx-auto mt-4 max-w-md text-lg text-white/80" style={{ "--d": "600ms" } as React.CSSProperties}>
+              Pedí online, retirá en el local o recibilo en tu casa. Ves el precio final, con el envío incluido, antes de confirmar.
+            </p>
+            <div className="rise mt-8 flex flex-wrap justify-center gap-3" style={{ "--d": "700ms" } as React.CSSProperties}>
+              <a href="#carta" className="btn btn-sol !min-h-14 !px-8 text-lg">Ver la carta</a>
+              <ChatButton className="btn !min-h-14 !px-6 border-2 border-white/40 text-white hover:bg-white/10" />
+              {wa && <a href={`https://wa.me/${wa}`} className="btn !min-h-14 !px-6 border-2 border-white/40 text-white hover:bg-white/10">WhatsApp</a>}
             </div>
           </div>
 
