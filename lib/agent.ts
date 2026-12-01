@@ -5,7 +5,7 @@ import { sql } from "./db";
 import { estadoLocal } from "./horario";
 import { ESTADO_TEXTO, ItemSchema, PedidoError, botActivo, crearPedido, getMenu, getPedido, money } from "./orders";
 
-const MODEL = process.env.AGENT_MODEL || "anthropic/claude-sonnet-5.5";
+const MODEL = process.env.AGENT_MODEL || "anthropic/claude-haiku-5.5";
 const MAX_HISTORIAL = 24;
 
 type Ctx = { canal: "web" | "whatsapp"; telefono: string };
@@ -117,7 +117,7 @@ async function guardar(id: string, canal: string, telefono: string, mensajes: Ms
 }
 
 export const MSG_BOT_OFF = "En un ratito te responde alguien del local 🙌";
-export const MSG_ERROR = "Uh, tuve un problemita. Probá de nuevo en un ratito 😅";
+export const MSG_ERROR = "Ahora no puedo atenderte por acá 😅 Armá tu pedido directo desde la carta (botón \"Agregar\") y lo recibimos igual.";
 
 export async function responder(opts: { sesion: string; canal: "web" | "whatsapp"; telefono?: string; texto: string; modelo?: LanguageModel }): Promise<string> {
   if (!(await botActivo())) return MSG_BOT_OFF;

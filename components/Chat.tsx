@@ -22,6 +22,17 @@ export default function Chat() {
   const fin = useRef<HTMLDivElement>(null);
 
   useEffect(() => { sid.current = sesion(); }, []);
+  useEffect(() => {
+    const abrir = () => setAbierto(true);
+    addEventListener("pinina:chat", abrir);
+    return () => removeEventListener("pinina:chat", abrir);
+  }, []);
+  useEffect(() => {
+    if (!abierto) return;
+    const k = (e: KeyboardEvent) => e.key === "Escape" && setAbierto(false);
+    addEventListener("keydown", k);
+    return () => removeEventListener("keydown", k);
+  }, [abierto]);
   useEffect(() => { fin.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs, esperando, abierto]);
 
   async function enviar(t: string) {
@@ -40,15 +51,12 @@ export default function Chat() {
 
   return (
     <>
-      <button onClick={() => setAbierto((a) => !a)} aria-expanded={abierto} aria-label={abierto ? "Cerrar chat" : "Pedir por chat"}
-        className="fixed bottom-3 right-3 z-40 grid h-14 w-14 place-items-center rounded-full bg-azul text-2xl text-white shadow-xl shadow-black/30 sm:bottom-5 sm:right-5">
-        {abierto ? "×" : "💬"}
-      </button>
       {abierto && (
-        <div className="fixed inset-x-3 bottom-20 z-40 flex h-[min(520px,70dvh)] flex-col overflow-hidden rounded-3xl border-2 border-linea bg-crema shadow-2xl shadow-black/30 sm:inset-x-auto sm:bottom-24 sm:right-5 sm:w-96">
+        <div role="dialog" aria-label="Chat con Pinina" className="sheet fixed inset-0 z-50 flex h-dvh flex-col overflow-hidden bg-crema sm:inset-auto sm:bottom-5 sm:right-5 sm:h-[540px] sm:w-96 sm:rounded-3xl sm:border-2 sm:border-linea sm:shadow-2xl sm:shadow-black/30">
           <div className="flex items-center gap-3 bg-azul px-4 py-3 text-white">
             <Image src="/icon.png" alt="" width={36} height={36} className="h-9 w-9 rounded-full" />
             <div><b className="block leading-tight">Pinina</b><span className="text-xs text-white/80">asistente de pedidos</span></div>
+            <button onClick={() => setAbierto(false)} aria-label="Cerrar chat" className="ml-auto grid h-10 w-10 place-items-center rounded-full bg-white/15 text-2xl leading-none hover:bg-white/25">×</button>
           </div>
           <div className="flex-1 space-y-2 overflow-y-auto p-3" aria-live="polite">
             <div className="max-w-[85%] rounded-2xl rounded-tl-sm bg-white p-3 text-sm">¡Hola! 👋 Soy el asistente de <b>Pinina</b>. Contame qué te anotás y te armo el pedido 😸</div>

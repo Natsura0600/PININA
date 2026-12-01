@@ -14,7 +14,10 @@ export const viewport: Viewport = { themeColor: "#1b4fb0", width: "device-width"
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="es-AR" className={fredoka.variable}>
-      <body>{children}</body>
+      <body>
+        <noscript><style>{".reveal{opacity:1!important;transform:none!important}"}</style></noscript>
+        {children}
+      </body>
     </html>
   );
 }

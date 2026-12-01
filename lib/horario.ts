@@ -29,6 +29,6 @@ export async function estadoLocal(): Promise<EstadoLocal> {
     ? "Abierto ahora"
     : modo === "cerrado"
       ? "Cerrado por hoy"
-      : `Cerrado. ${LOCAL.horarioTexto}`;
+      : "Cerrado ahora";
   return { abierto, modo, texto };
 }

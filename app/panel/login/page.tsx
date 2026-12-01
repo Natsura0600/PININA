@@ -21,7 +21,7 @@ export default function Login() {
   return (
     <main className="grid min-h-dvh place-items-center bg-azul p-4">
       <form onSubmit={entrar} className="w-full max-w-sm space-y-3 rounded-3xl bg-crema p-6 text-center">
-        <Image src="/logo-wide.png" alt="Pinina" width={670} height={320} className="mx-auto h-16 w-auto" />
+        <Image src="/logo-wide.png" alt="Pinina" width={320} height={148} className="mx-auto h-16 w-auto" />
         <p className="text-sm font-semibold text-tinta/70">Panel de pedidos</p>
         <label htmlFor="clave" className="block text-left text-sm font-bold">Clave</label>
         <input id="clave" type="password" autoComplete="current-password" required autoFocus value={clave} onChange={(e) => setClave(e.target.value)} className="w-full rounded-2xl border-2 border-linea bg-white px-4 py-3" />
